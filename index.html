@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>水色读数 · 水质快检比色读数与色彩标定</title>
+
+<!-- PWA：可添加到主屏幕、离线可用 -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="水色读数">
+<meta name="description" content="手机拍摄干化学检测卡，四点标定 + 白黑参考 + 6 级色标校正，测量水中氨氮、亚硝酸盐与 pH。照片不出手机，可离线使用。">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111c2e; --line:#1e2f47; --text:#e6edf7;
+    --muted:#8ba1bd; --accent:#38bdf8; --ok:#34d399; --warn:#fbbf24; --danger:#f87171;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:14px/1.5 "Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    height:56px; display:flex; align-items:center; gap:12px;
+    padding:0 16px; border-bottom:1px solid var(--line); background:#0d1727;
+  }
+  header h1{font-size:15px; margin:0; font-weight:600; letter-spacing:.4px}
+  header .sub{color:var(--muted); font-size:12px}
+  header .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+  .app{display:flex; height:calc(100vh - 56px); min-height:0}
+  .left{flex:1; min-width:0; display:flex; flex-direction:column; gap:10px; padding:12px}
+  .toolbar{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  button{
+    background:#16243a; color:var(--text); border:1px solid var(--line);
+    padding:7px 13px; border-radius:8px; cursor:pointer; font-size:13px;
+  }
+  button:hover{border-color:#31527a; background:#1a2b45}
+  button.primary{background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:600}
+  button.primary:hover{filter:brightness(1.08)}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.4; cursor:not-allowed}
+  button.on{background:#1e4f6e; border-color:var(--accent); color:#bae6fd}
+  .stage{
+    flex:1; min-height:0; position:relative; border:1px solid var(--line);
+    border-radius:12px; background:radial-gradient(circle at 50% 40%, #0e1a2b 0%, #070d18 70%);
+    display:flex; align-items:center; justify-content:center; overflow:hidden;
+  }
+  .wrap{position:relative; display:none; max-width:100%; max-height:100%}
+  .wrap.on{display:inline-block}
+  #base{display:block; max-width:100%; max-height:calc(100vh - 230px); width:auto; height:auto; border-radius:4px}
+  #overlay{position:absolute; left:0; top:0; width:100%; height:100%; touch-action:none; cursor:crosshair}
+  .empty{color:var(--muted); text-align:center; padding:24px}
+  .empty b{color:var(--text); display:block; font-size:15px; margin-bottom:6px}
+  .empty small{font-size:12px; opacity:.8}
+  .thumbs{display:flex; gap:8px; height:64px; overflow-x:auto; overflow-y:hidden}
+  .thumb{
+    flex:0 0 auto; width:84px; height:60px; border-radius:6px; overflow:hidden;
+    border:2px solid transparent; cursor:pointer; position:relative; background:#0d1727;
+  }
+  .thumb.on{border-color:var(--accent)}
+  .thumb img{width:100%; height:100%; object-fit:cover; display:block; opacity:.92}
+  .thumb span{
+    position:absolute; left:0; right:0; bottom:0; font-size:10px; padding:1px 4px;
+    background:rgba(0,0,0,.55); color:#cfe0f5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .right{width:430px; flex:0 0 430px; border-left:1px solid var(--line); background:var(--panel); padding:12px; overflow:auto}
+  .card{background:#0e1a2b; border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px}
+  .card h3{margin:0 0 8px; font-size:13px; color:#7dd3fc; font-weight:600; letter-spacing:.3px}
+  .row{display:flex; align-items:center; gap:8px; margin:6px 0}
+  .row label{font-size:12px; color:var(--muted); white-space:nowrap; min-width:64px}
+  select{background:#0a1322; color:var(--text); border:1px solid var(--line); border-radius:7px; padding:5px 6px; font-size:12px}
+  #curveBody input{
+    width:100%; background:#0a1322; color:var(--text);
+    border:1px solid var(--line); border-radius:6px; padding:4px 6px;
+    font-size:12px; font-variant-numeric:tabular-nums; text-align:right;
+  }
+  #curveBody input:focus{outline:none; border-color:var(--accent)}
+  #curveBody tr.on td{color:var(--accent)}
+  .res{display:flex; justify-content:space-between; align-items:baseline; padding:7px 0; border-bottom:1px solid #152438}
+  .res:last-child{border-bottom:none}
+  .res .nm{font-size:12.5px; color:#cbd5e1}
+  .res .v{font-size:20px; font-weight:700; font-variant-numeric:tabular-nums}
+  .res .u{font-size:11px; color:var(--muted); margin-left:3px}
+  .kv{display:flex; justify-content:space-between; font-size:12.5px; padding:3px 0; border-bottom:1px solid #152438}
+  .kv:last-child{border-bottom:none}
+  .kv b{font-variant-numeric:tabular-nums; font-weight:600}
+  .sw{width:34px;height:18px;border-radius:4px;border:1px solid #2a3b52;display:inline-block;vertical-align:middle}
+  table{width:100%; border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums}
+  th,td{padding:5px 3px; border-bottom:1px solid #17253a; text-align:right; white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted); font-weight:500; position:sticky; top:0; background:var(--panel)}
+  .tblbox{max-height:250px; overflow:auto; border:1px solid var(--line); border-radius:10px}
+  .tag{display:inline-block; font-size:10.5px; border-radius:999px; padding:1px 7px; margin-left:6px}
+  .tag.ok{color:#6ee7b7;border:1px solid #1e6b52}
+  .tag.warn{color:#fcd34d;border:1px solid #6b5a1e}
+  .tag.bad{color:#fca5a5;border:1px solid #6b2d2d}
+  .foot{color:var(--muted); font-size:11.5px; line-height:1.65; margin-top:8px}
+  .hint{color:var(--warn); font-size:12px; margin-top:6px}
+  .big{font-size:34px; font-weight:700; color:var(--accent); line-height:1.1; font-variant-numeric:tabular-nums}
+  .big small{font-size:12px; color:var(--muted); font-weight:400; margin-left:5px}
+  .chips{display:flex; gap:6px; margin-top:8px}
+  .chip{flex:1; background:#0a1322; border:1px solid var(--line); border-radius:7px; padding:5px 6px; text-align:center}
+  .chip b{display:block; font-size:15px; font-variant-numeric:tabular-nums}
+  .chip span{font-size:10.5px; color:var(--muted)}
+  @media (max-width: 940px){
+    .app{flex-direction:column; height:auto}
+    .right{width:auto; flex:none; border-left:none; border-top:1px solid var(--line)}
+    #base{max-height:48vh}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="dot"></div>
+  <h1>水质快检 · 比色读数与色彩标定</h1>
+  <div class="sub">四点标定 · 白黑参考 · 6 级色标映射</div>
+</header>
+
+<div class="app">
+  <div class="left">
+    <div class="toolbar">
+      <button class="primary" id="pick">选择照片</button>
+      <button id="modeCal" class="on">四点标定</button>
+      <button id="modeRoi" class="ghost">自由框选</button>
+      <button id="demo">载入示例（自检）</button>
+      <button id="clear" class="ghost">清空</button>
+      <input id="file" type="file" accept="image/*" multiple hidden>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="empty" id="empty">
+        <b>载入检测卡照片，点四个角的定位块</b>
+        <small>顺序：左上 → 右上 → 右下 → 左下。点完自动采样白/黑参考、6 级色标与四个窗口。</small>
+      </div>
+      <div class="wrap" id="wrap">
+        <canvas id="base"></canvas>
+        <canvas id="overlay"></canvas>
+      </div>
+    </div>
+
+    <div class="thumbs" id="thumbs"></div>
+  </div>
+
+  <aside class="right">
+    <div class="card" id="guideCard" style="border-color:#1e4f6e;background:#0b1a2a">
+      <h3 style="color:#7dd3fc" id="guideTitle">第 1 步 / 共 4 步</h3>
+      <div id="guideBody" style="font-size:12.5px;line-height:1.7;color:#cbd5e1"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button id="guideNext" class="primary" style="flex:1">下一步</button>
+        <button id="guideSkip" class="ghost" style="flex:0 0 auto">跳过引导</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>标定状态</h3>
+      <div class="kv"><span>角点</span><b id="stCorners">0 / 4</b></div>
+      <div class="kv"><span>白平衡</span><b id="stWB">—</b></div>
+      <div class="kv"><span>色标映射</span><b id="stMatrix">—</b></div>
+      <div class="kv"><span>基准色标</span><b id="stRef">未设置</b></div>
+      <div class="hint" id="hint">点四个角的黑块开始。</div>
+      <div id="clipWarn" style="display:none;margin-top:6px;font-size:11.5px;color:#fca5a5;line-height:1.5"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button id="setRef" disabled style="flex:1">设为基准</button>
+        <button id="clearRef" class="ghost" style="flex:1">清除基准</button>
+      </div>
+    </div>
+
+    <div class="card" id="winCard" style="display:none">
+      <h3>四个窗口（已校正）</h3>
+      <div id="wins"></div>
+    </div>
+
+    <div class="card" id="scaleCard" style="display:none">
+      <h3>6 级色标 · 校正前后</h3>
+      <div class="tblbox">
+        <table>
+          <thead><tr><th>级</th><th>原始 R/G/B</th><th>校正后</th><th>ΔE</th></tr></thead>
+          <tbody id="scaleBody"></tbody>
+        </table>
+      </div>
+      <div class="foot" id="scaleNote"></div>
+    </div>
+
+    <div class="card" id="curveCard">
+      <h3>标准曲线（比值 → 浓度）</h3>
+      <div class="row">
+        <label>指标</label>
+        <select id="curveKey" style="flex:1">
+          <option value="nh4">氨氮</option>
+          <option value="no2">亚硝酸盐</option>
+          <option value="ph">pH</option>
+        </select>
+        <label>比值</label>
+        <select id="curveRatio" style="flex:1">
+          <option value="br">B/R</option>
+          <option value="rg">R/G</option>
+          <option value="rb">(R−B)/R</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>拟合</label>
+        <select id="curveDeg" style="flex:1">
+          <option value="auto">自动（谁拟合好就用谁）</option>
+          <option value="1">强制线性</option>
+          <option value="2">强制二次</option>
+        </select>
+      </div>
+      <div class="tblbox" style="max-height:190px;margin-top:8px">
+        <table>
+          <thead><tr><th style="width:44%">浓度</th><th style="width:44%">比值</th><th></th></tr></thead>
+          <tbody id="curveBody"></tbody>
+        </table>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+        <button id="curveAdd" style="flex:1;min-width:78px">加点</button>
+        <button id="curveFill" style="flex:1;min-width:78px">用当前读数</button>
+        <button id="curveFit" class="primary" style="flex:1;min-width:78px">拟合</button>
+      </div>
+      <div class="meta" id="curveInfo" style="margin-top:8px">至少 3 个点才能拟合；推荐 6 个浓度 × 3 平行。</div>
+    </div>
+
+    <div class="card" id="resultCard">
+      <h3>定量结果</h3>
+      <div id="results"></div>
+      <div class="meta" id="resultNote">先拟合标准曲线，再读窗口。</div>
+    </div>
+
+    <div class="card" id="roiCard">      <h3>自由框选（不标定）</h3>
+      <div class="row">
+        <label>框边长</label>
+        <input type="range" id="size" min="4" max="45" step="1" value="18" style="flex:1;accent-color:var(--accent)">
+        <div style="font-size:12px;min-width:52px;text-align:right" id="sizeVal">18%</div>
+      </div>
+      <div class="big" id="br">—<small>B/R</small></div>
+      <div class="chips">
+        <div class="chip"><b id="cr">—</b><span>R</span></div>
+        <div class="chip"><b id="cg">—</b><span>G</span></div>
+        <div class="chip"><b id="cb">—</b><span>B</span></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="addBox" style="flex:1">添加框</button>
+        <button id="delBox" class="ghost" style="flex:1">删除选中</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px">
+      <button id="csv" style="flex:1">导出 CSV</button>
+    </div>
+
+    <div class="foot">
+      <b>算法</b>：四点透视 → 白/黑块做每通道 (x−B)/(W−B)×255 → 6 级色标解 3×3 色彩映射 → 读窗口。<br>
+      <b>基准</b>：先在一次标准光照下「设为基准」，之后每次拍摄都用色标把当前颜色映射回基准，跨设备/跨光照可用。
+    </div>
+  </aside>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const base = $('#base'), overlay = $('#overlay'), stage = $('#stage');
+  const empty = $('#empty'), wrap = $('#wrap'), thumbs = $('#thumbs');
+  const MAXDIM = 1600;
+
+  // ===== 卡片布局（归一化 u,v，原点左上）=====
+  // 改这里即可适配实际印刷版式
+  const LAYOUT = {
+    // 四角定位块中心（归一化；u/v 跨度相同）
+    corners: [
+      { u: 0.035, v: 0.035 },  // TL
+      { u: 0.965, v: 0.035 },  // TR
+      { u: 0.965, v: 0.965 },  // BR
+      { u: 0.035, v: 0.965 }   // BL
+    ],
+    // 四个测量窗：横向一排
+    windows: [
+      { key: 'nh4',   name: '氨氮',      u: 0.138, v: 0.480, r: 0.041 },
+      { key: 'no2',   name: '亚硝酸盐',  u: 0.371, v: 0.480, r: 0.041 },
+      { key: 'ph',    name: 'pH',        u: 0.605, v: 0.480, r: 0.041 },
+      { key: 'blank', name: '基体空白',  u: 0.839, v: 0.480, r: 0.041 }
+    ],
+    // 6 级色标：底部横向排布
+    scale: { u0: 0.055, u1: 0.255, v0: 0.845, v1: 0.925, n: 6 },
+    white: { u0: 0.640, u1: 0.700, v0: 0.845, v1: 0.925 },
+    black: { u0: 0.730, u1: 0.790, v0: 0.845, v1: 0.925 }
+  };
+
+  const state = {
+    items: [], cur: 0,
+    mode: 'cal',            // 'cal' | 'roi'
+    corners: [],            // 当前图的角点（图像坐标）
+    roi: null, boxes: [], sel: -1,
+    cal: null,              // { W, B, scale:[], windows:[] }
+    ref: null,              // 基准色标 [[r,g,b]×6]
+    corrected: null,        // 扣空白后的三窗读数
+    rows: []
+  };
+
+  const clamp = (v,a,b) => v < a ? a : v > b ? b : v;
+  const dist = (p,q) => Math.hypot(p.x-q.x, p.y-q.y);
+  // 注意：isFinite('') 和 isFinite(null) 都是 true，必须先判类型
+  const isNum = v => typeof v === 'number' && isFinite(v);
+
+  // ========== 图像 ==========
+  function toWork(img){
+    const s = Math.min(1, MAXDIM / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * s));
+    c.height = Math.max(1, Math.round(img.height * s));
+    c.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  function addCanvas(name, canvas){
+    state.items.push({ name, canvas });
+    const i = state.items.length - 1;
+    const t = document.createElement('div');
+    t.className = 'thumb'; t.dataset.i = i;
+    const im = document.createElement('img');
+    im.src = canvas.toDataURL('image/jpeg', 0.7);
+    const sp = document.createElement('span'); sp.textContent = name;
+    t.appendChild(im); t.appendChild(sp);
+    t.addEventListener('click', () => select(i));
+    thumbs.appendChild(t);
+    select(i);
+  }
+
+  function select(i){
+    if (!state.items.length) return;
+    state.cur = clamp(i, 0, state.items.length - 1);
+    const it = state.items[state.cur];
+    base.width = it.canvas.width; base.height = it.canvas.height;
+    base.getContext('2d').drawImage(it.canvas, 0, 0);
+    overlay.width = base.width; overlay.height = base.height;
+    wrap.classList.add('on'); empty.style.display = 'none';
+    if (it.corners) state.corners = it.corners.map(p => ({...p}));
+    else state.corners = [];
+    state.boxes = it.boxes || []; state.sel = -1;
+    state.corrected = null;
+    document.querySelectorAll('.thumb').forEach(el => el.classList.toggle('on', +el.dataset.i === state.cur));
+    render(); compute();
+  }
+
+  function persist(){
+    const it = state.items[state.cur];
+    if (!it) return;
+    it.corners = state.corners.map(p => ({...p}));
+    it.boxes = state.boxes.map(b => ({...b}));
+  }
+
+  // ========== 单应矩阵 ==========
+  // 单位方格 → 四边形（cv2.getPerspectiveTransform 同款）
+  function squareToQuad(x0,y0, x1,y1, x2,y2, x3,y3){
+    const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
+    const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+    if (Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9){
+      return [x1-x0, x2-x1, x0, y1-y0, y2-y1, y0, 0, 0, 1];
+    }
+    const det = dx1*dy2 - dx2*dy1;
+    if (Math.abs(det) < 1e-9) return null;
+    const g = (dx3*dy2 - dx2*dy3) / det;
+    const h = (dx1*dy3 - dx3*dy1) / det;
+    return [
+      x1-x0+g*x1, x3-x0+h*x3, x0,
+      y1-y0+g*y1, y3-y0+h*y3, y0,
+      g, h, 1
+    ];
+  }
+
+  function applyH(M, u, v){
+    const d = M[6]*u + M[7]*v + M[8];
+    if (Math.abs(d) < 1e-12) return null;
+    return {
+      x: (M[0]*u + M[1]*v + M[2]) / d,
+      y: (M[3]*u + M[4]*v + M[5]) / d
+    };
+  }
+
+  // 四角（TL,TR,BR,BL）→ 图像坐标的映射
+  function buildH(){
+    if (state.corners.length !== 4) return null;
+    const c = state.corners;
+    // 注意：squareToQuad 的输入顺序是 (0,0),(1,0),(1,1),(0,1)
+    return squareToQuad(
+      c[0].x, c[0].y,   // TL
+      c[1].x, c[1].y,   // TR
+      c[2].x, c[2].y,   // BR
+      c[3].x, c[3].y    // BL
+    );
+  }
+
+  // 四角定位块在卡片上的位置（卡片归一化坐标）
+  const CARD = { u0: 0.035, u1: 0.965, v0: 0.035, v1: 0.965 };
+
+  // 卡片坐标 → 四角方格坐标（单应矩阵以角点方格为单位）
+  function c2s(u, v){
+    return {
+      u: (u - CARD.u0) / (CARD.u1 - CARD.u0),
+      v: (v - CARD.v0) / (CARD.v1 - CARD.v0)
+    };
+  }
+
+  // ========== 采样 ==========
+  function sampleRect(ctx, u0,v0,u1,v1, M, W, H){
+    const NX = 7, NY = 7;
+    let r=0, g=0, b=0, n=0;
+    for (let i = 0; i < NX; i++){
+      for (let j = 0; j < NY; j++){
+        const u = u0 + (u1 - u0) * (i + 0.5) / NX;
+        const v = v0 + (v1 - v0) * (j + 0.5) / NY;
+        const s = c2s(u, v);
+        const p = applyH(M, s.u, s.v);
+        if (!p) continue;
+        const x = Math.round(p.x), y = Math.round(p.y);
+        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        const d = ctx.getImageData(x, y, 1, 1).data;
+        r += d[0]; g += d[1]; b += d[2]; n++;
+      }
+    }
+    if (!n) return null;
+    return [r/n, g/n, b/n];
+  }
+
+  // 方格坐标下的椭圆采样（ru/rv 为方格单位半径）
+  function sampleEllipseSq(ctx, su, sv, ru, rv, M, W, H){
+    const N = 28, RINGS = 3;
+    let r=0, g=0, b=0, n=0;
+    const push = (uu, vv) => {
+      const p = applyH(M, uu, vv);
+      if (!p) return;
+      const x = Math.round(p.x), y = Math.round(p.y);
+      if (x < 0 || y < 0 || x >= W || y >= H) return;
+      const d = ctx.getImageData(x, y, 1, 1).data;
+      r += d[0]; g += d[1]; b += d[2]; n++;
+    };
+    for (let ring = 1; ring <= RINGS; ring++){
+      const k = ring / RINGS;
+      for (let i = 0; i < N; i++){
+        const a = 2*Math.PI*i/N;
+        push(su + ru*k*Math.cos(a), sv + rv*k*Math.sin(a));
+      }
+    }
+    push(su, sv);
+    if (!n) return null;
+    return [r/n, g/n, b/n];
+  }
+
+  // ========== 白平衡 ==========
+  function whiteBalance(rgb, W, B){
+    const out = [0,0,0];
+    for (let i = 0; i < 3; i++){
+      const span = W[i] - B[i];
+      if (Math.abs(span) < 1e-6) { out[i] = rgb[i]; continue; }
+      out[i] = clamp((rgb[i] - B[i]) / span * 255, 0, 255);
+    }
+    return out;
+  }
+
+  // ========== 最小二乘（4 未知：r,g,b,1） ==========
+  function solve4(A, y){
+    // 正规方程 (AᵀA) m = Aᵀy，高斯消元
+    const n = 4;
+    const AtA = Array.from({length:n}, () => new Array(n).fill(0));
+    const Aty = new Array(n).fill(0);
+    for (let k = 0; k < A.length; k++){
+      for (let i = 0; i < n; i++){
+        Aty[i] += A[k][i] * y[k];
+        for (let j = 0; j < n; j++) AtA[i][j] += A[k][i] * A[k][j];
+      }
+    }
+    // 消元
+    for (let i = 0; i < n; i++){
+      let piv = i;
+      for (let r = i+1; r < n; r++) if (Math.abs(AtA[r][i]) > Math.abs(AtA[piv][i])) piv = r;
+      if (Math.abs(AtA[piv][i]) < 1e-9) return null;
+      if (piv !== i){ const t = AtA[i]; AtA[i] = AtA[piv]; AtA[piv] = t; const s = Aty[i]; Aty[i] = Aty[piv]; Aty[piv] = s; }
+      for (let r = i+1; r < n; r++){
+        const f = AtA[r][i] / AtA[i][i];
+        if (!f) continue;
+        for (let c = i; c < n; c++) AtA[r][c] -= f * AtA[i][c];
+        Aty[r] -= f * Aty[i];
+      }
+    }
+    const m = new Array(n).fill(0);
+    for (let i = n-1; i >= 0; i--){
+      let s = Aty[i];
+      for (let j = i+1; j < n; j++) s -= AtA[i][j] * m[j];
+      m[i] = s / AtA[i][i];
+    }
+    return m;
+  }
+
+  // 6 个色标 + 白 + 黑 → 3×4 映射矩阵（每次输出通道一行）
+  function fitMatrix(pairs){
+    if (pairs.length < 4) return null;
+    const A = pairs.map(p => [p.in[0], p.in[1], p.in[2], 1]);
+    const rows = [];
+    for (let ch = 0; ch < 3; ch++){
+      const y = pairs.map(p => p.out[ch]);
+      const m = solve4(A, y);
+      if (!m) return null;
+      rows.push(m);
+    }
+    return rows;   // 3 × 4
+  }
+
+  function applyMatrix(rgb, M){
+    if (!M) return rgb.slice();
+    const out = [];
+    for (let ch = 0; ch < 3; ch++){
+      const m = M[ch];
+      out.push(clamp(m[0]*rgb[0] + m[1]*rgb[1] + m[2]*rgb[2] + m[3], 0, 255));
+    }
+    return out;
+  }
+
+  // sRGB → Lab（D65）
+  function srgbToLab(rgb){
+    const f = c => { c /= 255; return c <= 0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
+    const R = f(rgb[0]), G = f(rgb[1]), B = f(rgb[2]);
+    let X = (0.4124*R + 0.3576*G + 0.1805*B) / 0.95047;
+    let Y = (0.2126*R + 0.7152*G + 0.0722*B) / 1.00000;
+    let Z = (0.0193*R + 0.1192*G + 0.9505*B) / 1.08883;
+    const g = t => t > 0.008856 ? Math.cbrt(t) : (7.787*t + 16/116);
+    X = g(X); Y = g(Y); Z = g(Z);
+    return [116*Y - 16, 500*(X - Y), 200*(Y - Z)];
+  }
+  function deltaE(a, b){
+    const la = srgbToLab(a), lb = srgbToLab(b);
+    return Math.hypot(la[0]-lb[0], la[1]-lb[1], la[2]-lb[2]);
+  }
+
+  // ========== 通道饱和检测 ==========
+  function checkClipping(cal){
+    const issues = [];
+    if (!cal) return issues;
+    const scan = (label, rgb) => {
+      const hi = rgb.map((v,i) => v >= 253 ? 'RGB'[i] : '').filter(Boolean);
+      const lo = rgb.map((v,i) => v <= 2 ? 'RGB'[i] : '').filter(Boolean);
+      if (hi.length) issues.push({ label, kind: 'over', ch: hi.join('') });
+      if (lo.length) issues.push({ label, kind: 'under', ch: lo.join('') });
+    };
+    cal.scale.forEach((s, i) => scan('色标 ' + (i+1), s.raw));
+    cal.windows.forEach(w => { if (w.raw) scan(w.name, w.raw); });
+    scan('白块', cal.W);
+    scan('黑块', cal.B);
+    return issues;
+  }
+  // ========== 核心：标定 ==========
+  function calibrate(){
+    const M = buildH();
+    if (!M) { state.cal = null; return; }
+    const it = state.items[state.cur];
+    const W = it.canvas.width, H = it.canvas.height;
+    const ctx = it.canvas.getContext('2d', { willReadFrequently: true });
+
+    const L = LAYOUT;
+    const w = sampleRect(ctx, L.white.u0, L.white.v0, L.white.u1, L.white.v1, M, W, H);
+    const b = sampleRect(ctx, L.black.u0, L.black.v0, L.black.u1, L.black.v1, M, W, H);
+    if (!w || !b) { state.cal = null; return; }
+
+    // 6 级色标（横向排列）
+    const scale = [];
+    const n = L.scale.n;
+    const du = (L.scale.u1 - L.scale.u0) / n;
+    for (let i = 0; i < n; i++){
+      const u0 = L.scale.u0 + du * i, u1 = u0 + du;
+      const padu = du * 0.14;
+      const padv = (L.scale.v1 - L.scale.v0) * 0.14;
+      const raw = sampleRect(ctx, u0 + padu, L.scale.v0 + padv,
+                             u1 - padu, L.scale.v1 - padv, M, W, H);
+      if (!raw) { state.cal = null; return; }
+      scale.push({ raw, wb: whiteBalance(raw, w, b) });
+    }
+
+    // 窗口
+    const windows = L.windows.map(win => {
+      const sc = c2s(win.u, win.v);
+      const ru = win.r / (CARD.u1 - CARD.u0);
+      const rv = win.r / (CARD.v1 - CARD.v0);
+      const raw = sampleEllipseSq(ctx, sc.u, sc.v, ru, rv, M, W, H);
+      if (!raw) return { ...win, raw: null, wb: null, cal: null };
+      const wbv = whiteBalance(raw, w, b);
+      return { ...win, raw, wb: wbv };
+    });
+
+    // 若已有基准，解映射矩阵
+    let matrix = null;
+    if (state.ref && state.ref.length === n){
+      const pairs = scale.map((s, i) => ({ in: s.wb, out: state.ref[i] }));
+      matrix = fitMatrix(pairs);
+    }
+
+    state.cal = { W: w, B: b, scale, windows, matrix };
+  }
+
+  function compute(){
+    calibrate();
+    renderResults();
+  }
+
+  // ========== 绘制 ==========
+  function render(){
+    const g = overlay.getContext('2d');
+    const W = overlay.width, H = overlay.height;
+    g.clearRect(0, 0, W, H);
+    const M = buildH();
+
+    if (state.mode === 'cal'){
+      // 角点
+      state.corners.forEach((p, i) => {
+        const r = Math.max(9, W/70);
+        g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI*2);
+        g.fillStyle = 'rgba(56,189,248,.28)'; g.fill();
+        g.strokeStyle = '#38bdf8'; g.lineWidth = Math.max(2, W/500); g.stroke();
+        g.fillStyle = '#e0f2fe';
+        g.font = '600 ' + Math.round(r*1.15) + 'px "Microsoft YaHei",sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(String(i+1), p.x, p.y + 1);
+        g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      });
+      // 四角连线
+      if (state.corners.length >= 2){
+        g.beginPath();
+        g.moveTo(state.corners[0].x, state.corners[0].y);
+        for (let i = 1; i < state.corners.length; i++) g.lineTo(state.corners[i].x, state.corners[i].y);
+        if (state.corners.length === 4) g.closePath();
+        g.strokeStyle = 'rgba(56,189,248,.55)';
+        g.lineWidth = Math.max(1.5, W/700);
+        g.stroke();
+      }
+      // 采样区域
+      if (M){
+        const L = LAYOUT;
+        const ptOf = (u, v) => { const s = c2s(u, v); return applyH(M, s.u, s.v); };
+        const mark = (u0,v0,u1,v1,color,label) => {
+          const p0 = ptOf(u0,v0), p1 = ptOf(u1,v1);
+          if (!p0 || !p1) return;
+          g.strokeStyle = color; g.lineWidth = Math.max(1.4, W/800);
+          g.strokeRect(p0.x, p0.y, p1.x-p0.x, p1.y-p0.y);
+          if (label){
+            g.fillStyle = color;
+            g.font = Math.round(Math.max(10, W/95)) + 'px "Microsoft YaHei",sans-serif';
+            g.fillText(label, p0.x, p0.y - 4);
+          }
+        };
+        mark(L.white.u0,L.white.v0,L.white.u1,L.white.v1,'#fbbf24','W');
+        mark(L.black.u0,L.black.v0,L.black.u1,L.black.v1,'#f87171','B');
+        const n = L.scale.n, du = (L.scale.u1-L.scale.u0)/n;
+        for (let i = 0; i < n; i++){
+          mark(L.scale.u0+du*i, L.scale.v0, L.scale.u0+du*(i+1), L.scale.v1, '#34d399', i===0?'S1':null);
+        }
+        L.windows.forEach(w => {
+          const s = c2s(w.u, w.v);
+          const c = applyH(M, s.u, s.v);
+          const e = applyH(M, s.u + w.r/(CARD.u1-CARD.u0), s.v);
+          if (!c || !e) return;
+          const r = Math.hypot(e.x-c.x, e.y-c.y);
+          g.beginPath(); g.arc(c.x, c.y, r, 0, Math.PI*2);
+          g.strokeStyle = '#38bdf8'; g.lineWidth = Math.max(1.6, W/700); g.stroke();
+          // 标签放在圆的右上方、圈外，避免压住液体颜色
+          const fs = Math.round(Math.max(11, W/95));
+          g.font = '600 ' + fs + 'px "Microsoft YaHei",sans-serif';
+          const tw = g.measureText(w.name).width;
+          const lx = c.x - tw/2;
+          const ly = c.y - r - fs * 0.45;
+          g.fillStyle = 'rgba(10,19,34,.78)';
+          g.fillRect(lx - 5, ly - fs, tw + 10, fs * 1.45);
+          g.fillStyle = '#bae6fd';
+          g.textBaseline = 'alphabetic';
+          g.fillText(w.name, lx, ly);
+        });
+      }
+    } else {
+      // 框选模式
+      state.boxes.forEach((bx, i) => {
+        const s = bx.size * Math.min(W, H);
+        const x = bx.x*W - s/2, y = bx.y*H - s/2;
+        const on = i === state.sel;
+        g.strokeStyle = on ? '#38bdf8' : 'rgba(125,211,252,.65)';
+        g.lineWidth = on ? Math.max(3, W/380) : Math.max(2, W/600);
+        g.strokeRect(x, y, s, s);
+        g.fillStyle = on ? '#38bdf8' : 'rgba(125,211,252,.8)';
+        g.font = '600 ' + Math.round(Math.max(12, W/48)) + 'px "Microsoft YaHei",sans-serif';
+        g.fillText(String(i+1), x + 3, y - 3);
+      });
+    }
+  }
+
+  function fmt(v, d){ return v == null ? '—' : v.toFixed(d == null ? 1 : d); }
+  function rgbCss(c){ return 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')'; }
+
+  function renderResults(){
+    $('#stCorners').textContent = state.corners.length + ' / 4';
+
+    const cal = state.cal;
+    $('#stWB').textContent = cal ? '已应用' : '—';
+    $('#stMatrix').textContent = cal && cal.matrix ? '已应用' : (state.ref ? '待基准' : '未启用');
+    $('#stRef').textContent = state.ref ? '已设置 6 级' : '未设置';
+    $('#setRef').disabled = !(cal && cal.scale && cal.scale.length === LAYOUT.scale.n);
+
+    if (!cal){
+      $('#hint').textContent = state.corners.length < 4
+        ? ('点四个角的定位块：还剩 ' + (4 - state.corners.length) + ' 个')
+        : '标定失败，检查照片是否清晰、四角是否点准。';
+      $('#winCard').style.display = 'none';
+      $('#scaleCard').style.display = 'none';
+      return;
+    }
+
+    // 色标表
+    $('#scaleCard').style.display = '';
+    const tb = $('#scaleBody');
+    tb.innerHTML = '';
+    const M = cal.matrix;
+    const clip = checkClipping(cal);
+    cal.scale.forEach((s, i) => {
+      const out = M ? applyMatrix(s.wb, M) : s.wb;
+      const de = state.ref && state.ref[i] ? deltaE(out, state.ref[i]) : null;
+      const bad = s.raw.some(v => v >= 253);
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + (i+1) + '</td>' +
+        '<td><span class="sw" style="background:' + rgbCss(s.raw) + '"></span> ' +
+            Math.round(s.raw[0]) + '/' + Math.round(s.raw[1]) + '/' + Math.round(s.raw[2]) +
+            (bad ? ' <span style="color:#f87171">!</span>' : '') + '</td>' +
+        '<td><span class="sw" style="background:' + rgbCss(out) + '"></span> ' +
+            Math.round(out[0]) + '/' + Math.round(out[1]) + '/' + Math.round(out[2]) + '</td>' +
+        '<td>' + (de == null ? '—' : de.toFixed(1)) + '</td>';
+      tb.appendChild(tr);
+    });
+
+    // 过曝 / 欠曝提示
+    const cw = $('#clipWarn');
+    if (clip.length){
+      const over = clip.filter(c => c.kind === 'over');
+      const under = clip.filter(c => c.kind === 'under');
+      const parts = [];
+      if (over.length) parts.push('通道饱和（≥253）：' + over.map(c => c.label + ' ' + c.ch).join('、'));
+      if (under.length) parts.push('通道过暗（≤2）：' + under.map(c => c.label + ' ' + c.ch).join('、'));
+      cw.style.display = '';
+      cw.innerHTML = parts.join('<br>') +
+        '<br><b>饱和的通道信息已丢失，白平衡和色标都救不回来。</b>' +
+        '<br>对策：拍摄时降低曝光（点屏测光后下拉亮度 / 用专业模式降 EV 0.5–1），或避开暖光。';
+    } else {
+      cw.style.display = 'none';
+      cw.innerHTML = '';
+    }
+
+    if (state.ref){
+      const des = cal.scale.map((s,i) => {
+        const out = M ? applyMatrix(s.wb, M) : s.wb;
+        return state.ref[i] ? deltaE(out, state.ref[i]) : 0;
+      });
+      const mx = Math.max(...des), avg = des.reduce((a,b)=>a+b,0)/des.length;
+      $('#scaleNote').innerHTML = '相对基准：平均 ΔE <b>' + avg.toFixed(1) +
+        '</b>，最大 <b>' + mx.toFixed(1) + '</b>　' +
+        (mx < 4 ? '<span class="tag ok">校正良好</span>'
+                : mx < 8 ? '<span class="tag warn">可接受</span>'
+                         : '<span class="tag bad">偏差大，重拍</span>');
+    } else {
+      $('#scaleNote').textContent = '未设基准：目前只显示白平衡结果。建议在标准光照下点「设为基准」，之后每次拍摄都能映射回来。';
+    }
+
+    // 窗口
+    $('#winCard').style.display = '';
+    const box = $('#wins');
+    box.innerHTML = '';
+
+    // 先取基体空白（作为参考，本身不做校正）
+    let blankOut = null;
+    cal.windows.forEach(w => {
+      if (w.key === 'blank' && w.raw){
+        blankOut = M ? applyMatrix(w.wb, M) : w.wb.slice();
+      }
+    });
+
+    // 缓存扣空白后的三窗读数，供标曲页复用
+    state.corrected = {};
+
+    cal.windows.forEach(w => {
+      if (!w.raw) return;
+      const rawOut = M ? applyMatrix(w.wb, M) : w.wb.slice();
+
+      // 基体空白校正：逐通道相除（透射率相除 = 吸光度相减）
+      let out = rawOut;
+      let corrected = false;
+      if (blankOut && w.key !== 'blank'){
+        out = rawOut.map((v, i) => clamp(v / Math.max(1, blankOut[i]) * 255, 0, 255));
+        corrected = true;
+      }
+
+      const br = out[2] / Math.max(1, out[0]);
+      const rg = out[0] / Math.max(1, out[1]);
+      const rb = (out[0] - out[2]) / Math.max(1, out[0]);
+
+      state.corrected[w.key] = { r: out[0], g: out[1], b: out[2], br: br, rg: rg, rb: rb };
+
+      const row = document.createElement('div');
+      row.style.cssText = 'margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #152438';
+      const tag = corrected ? '<span class="tag ok">已扣空白</span>' : '';
+      row.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
+          '<b style="font-size:13px">' + w.name + '</b>' +
+          '<span>' + tag + ' <span class="sw" style="background:' + rgbCss(out) + '"></span></span>' +
+        '</div>' +
+        '<div class="chips">' +
+          '<div class="chip"><b>' + Math.round(out[0]) + '</b><span>R</span></div>' +
+          '<div class="chip"><b>' + Math.round(out[1]) + '</b><span>G</span></div>' +
+          '<div class="chip"><b>' + Math.round(out[2]) + '</b><span>B</span></div>' +
+          '<div class="chip"><b>' + br.toFixed(3) + '</b><span>B/R</span></div>' +
+          '<div class="chip"><b>' + rg.toFixed(3) + '</b><span>R/G</span></div>' +
+          '<div class="chip"><b>' + rb.toFixed(3) + '</b><span>(R−B)/R</span></div>' +
+        '</div>' +
+        (corrected
+          ? '<div style="font-size:10.5px;color:#64748b;margin-top:3px">原始 ' +
+            rawOut.map(v => Math.round(v)).join('/') + ' → 扣空白后 ' +
+            out.map(v => Math.round(v)).join('/') + '</div>'
+          : '');
+      box.appendChild(row);
+    });
+
+    // 基体空白判定（用原始读数，不用校正后的）
+    if (blankOut){
+      const gray = (blankOut[0] + blankOut[1] + blankOut[2]) / 3;
+      const chroma = Math.max(...blankOut) - Math.min(...blankOut);
+      const dark = gray < 200;
+      let verdict, color;
+      if (chroma <= 12 && !dark){
+        verdict = '水样接近无色透明，空白校正影响很小';
+        color = '#34d399';
+      } else if (chroma > 12 && !dark){
+        verdict = '水样有色度，已逐通道扣除；色度差越大误差越大';
+        color = '#fbbf24';
+      } else {
+        verdict = '水样浑浊或偏暗，扣空白未必够，建议过滤后重测';
+        color = '#f87171';
+      }
+      const dv = document.createElement('div');
+      dv.style.cssText = 'margin-top:6px;padding:8px;border-radius:8px;background:#0a1322;border:1px solid ' + color + '33';
+      dv.innerHTML = '<div style="font-size:11.5px;color:#8ba1bd;margin-bottom:3px">基体空白判定</div>' +
+        '<div style="font-size:12.5px;color:' + color + ';font-weight:600">' + verdict + '</div>' +
+        '<div style="font-size:11px;color:#64748b;margin-top:4px">平均亮度 ' + Math.round(gray) +
+        '，色度差 ' + Math.round(chroma) + '（≤12 视为无色）</div>';
+      box.appendChild(dv);
+    }
+
+    $('#hint').textContent = '标定完成' + (state.ref ? '（含色标映射）' : '（仅白平衡）');
+
+    renderQuant();
+  }
+
+  // ========== 标准曲线与定量 ==========
+  // 曲线库：{ nh4: {ratio:'br', pts:[{c,v}], fit:{...}}, ... }
+  const CURVES = loadCurves();
+
+  function loadCurves(){
+    let o = null;
+    try { o = JSON.parse(localStorage.getItem('h5_curves_v1') || 'null'); } catch(e){}
+    if (!o || typeof o !== 'object') o = {};
+    ['nh4','no2','ph'].forEach(k => {
+      if (!o[k] || !Array.isArray(o[k].pts)) o[k] = { ratio: k === 'ph' ? 'rg' : 'br', pts: [] };
+    });
+    return o;
+  }
+
+  function saveCurves(){
+    try { localStorage.setItem('h5_curves_v1', JSON.stringify(CURVES)); } catch(e){}
+  }
+
+  function curCurve(){ return CURVES[$('#curveKey').value]; }
+
+  // 多项式最小二乘（次数 1 或 2）
+  function polyFit(xs, ys, deg){
+    const n = deg + 1;
+    if (xs.length < n + 1) return null;
+    const A = xs.map(x => {
+      const row = [];
+      for (let d = 0; d <= deg; d++) row.push(Math.pow(x, d));
+      return row;
+    });
+    const AtA = Array.from({length:n}, () => new Array(n).fill(0));
+    const Aty = new Array(n).fill(0);
+    for (let k = 0; k < A.length; k++){
+      for (let i = 0; i < n; i++){
+        Aty[i] += A[k][i] * ys[k];
+        for (let j = 0; j < n; j++) AtA[i][j] += A[k][i] * A[k][j];
+      }
+    }
+    for (let i = 0; i < n; i++){
+      let piv = i;
+      for (let r = i+1; r < n; r++) if (Math.abs(AtA[r][i]) > Math.abs(AtA[piv][i])) piv = r;
+      if (Math.abs(AtA[piv][i]) < 1e-12) return null;
+      if (piv !== i){
+        const t = AtA[i]; AtA[i] = AtA[piv]; AtA[piv] = t;
+        const s = Aty[i]; Aty[i] = Aty[piv]; Aty[piv] = s;
+      }
+      for (let r = i+1; r < n; r++){
+        const f = AtA[r][i] / AtA[i][i];
+        if (!f) continue;
+        for (let c = i; c < n; c++) AtA[r][c] -= f * AtA[i][c];
+        Aty[r] -= f * Aty[i];
+      }
+    }
+    const m = new Array(n).fill(0);
+    for (let i = n-1; i >= 0; i--){
+      let s = Aty[i];
+      for (let j = i+1; j < n; j++) s -= AtA[i][j] * m[j];
+      m[i] = s / AtA[i][i];
+    }
+    // 拟合优度
+    const ybar = ys.reduce((a,b)=>a+b,0) / ys.length;
+    let ssr = 0, sst = 0;
+    for (let k = 0; k < xs.length; k++){
+      let p = 0;
+      for (let d = 0; d <= deg; d++) p += m[d] * Math.pow(xs[k], d);
+      ssr += Math.pow(ys[k] - p, 2);
+      sst += Math.pow(ys[k] - ybar, 2);
+    }
+    const r2 = sst > 1e-12 ? 1 - ssr / sst : 1;
+    return { coef: m, deg: deg, r2: r2, rmse: Math.sqrt(ssr / Math.max(1, xs.length - n)) };
+  }
+
+  // 反解：给 y 求 x（coef[d] 是 x^d 的系数，coef[0]=截距）
+  function invert(fit, y, xmin, xmax){
+    if (!fit) return null;
+    const m = fit.coef;
+    let cand = [];
+    if (fit.deg === 1){
+      if (Math.abs(m[1]) < 1e-12) return null;
+      cand = [(y - m[0]) / m[1]];
+    } else {
+      const a = m[2], b = m[1], c = m[0] - y;
+      if (Math.abs(a) < 1e-12){
+        if (Math.abs(b) < 1e-12) return null;
+        cand = [(y - m[0]) / b];
+      } else {
+        const disc = b*b - 4*a*c;
+        if (disc < 0) return null;
+        const sq = Math.sqrt(disc);
+        cand = [(-b + sq) / (2*a), (-b - sq) / (2*a)];
+      }
+    }
+    // 只接受落在标定范围内的根，超出范围视为“无法反解”（提示超出曲线范围）
+    const inr = cand.filter(v => isFinite(v) && v >= xmin - 1e-9 && v <= xmax + 1e-9);
+    if (!inr.length) return null;
+    if (inr.length === 1) return inr[0];
+    const mid = (xmin + xmax) / 2;
+    return Math.abs(inr[0] - mid) < Math.abs(inr[1] - mid) ? inr[0] : inr[1];
+  }
+
+  function fitCurrent(){
+    const key = $('#curveKey').value;
+    const cur = CURVES[key];
+    const pts = cur.pts.filter(p => isNum(p.c) && isNum(p.v));
+    if (pts.length < 3){ cur.fit = null; saveCurves(); return null; }
+    const xs = pts.map(p => p.c), ys = pts.map(p => p.v);
+
+    // 三种都算一遍，用于展示对比
+    const f1 = polyFit(xs, ys, 1);
+    // 二次至少 5 个点：4 点 3 参数自由度只剩 1，R² 会虚高
+    const f2 = pts.length >= 5 ? polyFit(xs, ys, 2) : null;
+    cur.alt = { f1: f1, f2: f2 };
+
+    const mode = $('#curveDeg').value;
+    let use;
+    if (mode === '1') use = f1;
+    else if (mode === '2') use = f2 || f1;
+    else {
+      // 自动：线性已经极好（R²≥0.999）才保留线性，否则让二次试；
+      // 分析化学里 R²≥0.999 是很容易达到的，达不到通常是有系统弯曲
+      if (f1 && f1.r2 >= 0.999) use = f1;
+      else if (f2 && (!f1 || f2.r2 >= f1.r2)) use = f2;
+      else use = f1 || f2;
+    }
+    cur.fit = use;
+    cur.degMode = mode;
+    cur.xmin = Math.min(...xs);
+    cur.xmax = Math.max(...xs);
+    saveCurves();
+    return use;
+  }
+
+  function ratioOf(key, ratioKey){
+    const c = state.corrected && state.corrected[key];
+    if (!c) return null;
+    return c[ratioKey];
+  }
+
+  function renderCurve(){
+    const key = $('#curveKey').value;
+    const cur = CURVES[key];
+    $('#curveRatio').value = cur.ratio;
+
+    const tb = $('#curveBody');
+    tb.innerHTML = '';
+    if (!cur.pts.length) cur.pts.push({ c: '', v: '' });
+    cur.pts.forEach((p, i) => {
+      const tr = document.createElement('tr');
+      const ci = document.createElement('input');
+      ci.type = 'text'; ci.inputMode = 'decimal';
+      ci.value = p.c === '' || p.c == null ? '' : p.c;
+      ci.placeholder = '0.5';
+      ci.addEventListener('input', () => {
+        cur.pts[i].c = ci.value === '' ? '' : parseFloat(ci.value);
+        cur.fit = null; saveCurves();
+      });
+      const vi = document.createElement('input');
+      vi.type = 'text'; vi.inputMode = 'decimal';
+      vi.value = p.v === '' || p.v == null ? '' : p.v;
+      vi.placeholder = '0.85';
+      vi.addEventListener('input', () => {
+        cur.pts[i].v = vi.value === '' ? '' : parseFloat(vi.value);
+        cur.fit = null; saveCurves();
+      });
+      const td1 = document.createElement('td'); td1.appendChild(ci);
+      const td2 = document.createElement('td'); td2.appendChild(vi);
+      const td3 = document.createElement('td');
+      td3.style.cssText = 'width:26px;text-align:center;color:#64748b;cursor:pointer';
+      td3.textContent = '×';
+      td3.title = '删除这一行';
+      td3.addEventListener('click', () => {
+        cur.pts.splice(i, 1);
+        if (!cur.pts.length) cur.pts.push({ c: '', v: '' });
+        cur.fit = null; saveCurves(); renderCurve(); renderQuant();
+      });
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+      tb.appendChild(tr);
+    });
+
+    const fit = cur.fit;
+    if (fit){
+      // coef[d] 是 x^d 的系数：coef[0]=截距, coef[1]=一次项, coef[2]=二次项
+      const m = fit.coef;
+      const sgn = v => (v >= 0 ? '+ ' : '− ') + Math.abs(v).toFixed(4);
+      let f;
+      if (fit.deg === 1){
+        f = 'y = ' + m[1].toFixed(4) + 'x ' + sgn(m[0]);
+      } else {
+        f = 'y = ' + m[2].toFixed(5) + 'x² ' + sgn(m[1]) + 'x ' + sgn(m[0]);
+      }
+      const ok = fit.r2 >= 0.99;
+      let alt = '';
+      if (cur.alt){
+        const a = cur.alt.f1, b = cur.alt.f2;
+        if (a && b){
+          alt = '<br><span style="color:#64748b">对比：线性 R²=' + a.r2.toFixed(4) +
+                '　二次 R²=' + b.r2.toFixed(4) + '</span>';
+        }
+      }
+      $('#curveInfo').innerHTML = f + '<br>R² = <b style="color:' + (ok ? '#34d399' : '#fbbf24') + '">' +
+        fit.r2.toFixed(4) + '</b>　' + (fit.deg === 1 ? '线性' : '二次') +
+        '　n=' + cur.pts.filter(p => isNum(p.c) && isNum(p.v)).length + alt;
+    } else {
+      const n = cur.pts.filter(p => isNum(p.c) && isNum(p.v)).length;
+      $('#curveInfo').textContent = n < 3
+        ? ('已填 ' + n + ' 个有效点，至少 3 个才能拟合。')
+        : '点「拟合」按钮生成曲线。';
+    }
+  }
+
+  function renderQuant(){
+    const box = $('#results');
+    if (!box) return;
+    box.innerHTML = '';
+    // over：判定“超参考值”的阈值（mg/L）
+    //  氨氮 1.0 ← GB 11607-89 非离子氨 ≤0.02，pH 7.5 时约对应总氨氮 1.1，取 1.0 保守
+    //  亚硝 0.1 ← 养殖实践控制目标 <0.1（国标无限值）
+    //  pH 不做“超标”判定，只报值
+    const SPEC = [
+      { key: 'nh4', name: '氨氮', unit: 'mg/L', over: 1.0, overNote: 'GB 11607 非离子氨 0.02（pH 7.5 折总氨氮 ≈1.1）' },
+      { key: 'no2', name: '亚硝酸盐', unit: 'mg/L', over: 0.1, overNote: '养殖实践目标 <0.1，国标无限值' },
+      { key: 'ph',  name: 'pH',   unit: '',     over: null, overNote: '' }
+    ];
+    let any = false;
+    SPEC.forEach(sp => {
+      const cur = CURVES[sp.key];
+      const v = ratioOf(sp.key, cur.ratio);
+      const row = document.createElement('div');
+      row.className = 'res';
+      if (v == null){
+        row.innerHTML = '<span class="nm">' + sp.name + '</span><span class="v" style="color:#475569">—</span>';
+        box.appendChild(row);
+        return;
+      }
+      let conc = null;
+      if (cur.fit){
+        conc = invert(cur.fit, v, cur.xmin, cur.xmax);
+      }
+      const ratioTag = cur.ratio === 'br' ? 'B/R' : cur.ratio === 'rg' ? 'R/G' : '(R−B)/R';
+      let color = '#94a3b8', txt, tail;
+      if (conc == null){
+        txt = '—';
+        tail = cur.fit ? '<span class="tag warn">超出曲线范围</span>' : '<span class="tag warn">未建曲线</span>';
+        if (cur.fit) color = '#fbbf24';
+      } else {
+        txt = sp.key === 'ph' ? conc.toFixed(2) : conc.toFixed(3);
+        // 越界与超标
+        if (conc < cur.xmin - 1e-9 || conc > cur.xmax + 1e-9){
+          color = '#fbbf24';
+          tail = '<span class="tag warn">超出曲线范围</span>';
+        } else if (sp.over != null && conc > sp.over){
+          color = '#f87171';
+          tail = '<span class="tag bad" title="' + sp.overNote + '">超参考值</span>';
+        } else {
+          color = '#34d399';
+          tail = '<span class="tag ok">在范围内</span>';
+        }
+        any = true;
+      }
+      row.innerHTML =
+        '<span class="nm">' + sp.name + '<br><span style="font-size:10.5px;color:#64748b">' +
+          ratioTag + ' = ' + v.toFixed(4) + '</span></span>' +
+        '<span style="text-align:right">' +
+          '<span class="v" style="color:' + color + '">' + txt + '</span>' +
+          '<span class="u">' + (sp.unit || '') + '</span><br>' + tail +
+        '</span>';
+      box.appendChild(row);
+    });
+
+    $('#resultNote').innerHTML = any
+      ? '浓度由当前指标的标准曲线反解。判定阈值：氨氮 1.0 mg/L（GB 11607 非离子氨 0.02 在 pH 7.5 的折算值）、亚硝酸盐 0.1 mg/L（养殖实践值，国标无限值）；pH 不作超标判定。'
+      : '先在上方「标准曲线」里填点并拟合，这里才会出浓度。';
+  }
+
+  // 用当前窗口读数填入曲线表
+  function fillFromReading(){
+    const key = $('#curveKey').value;
+    const cur = CURVES[key];
+    const v = ratioOf(key, cur.ratio);
+    if (v == null){
+      $('#curveInfo').textContent = '当前照片还没有这个窗口的有效读数。';
+      return;
+    }
+    // 找到一个空行就填值；没有空行则新增一行
+    let target = cur.pts.find(p => p.v === '' || p.v == null);
+    if (!target){ target = { c: '', v: '' }; cur.pts.push(target); }
+    target.v = Number(v.toFixed(4));
+    cur.fit = null;
+    saveCurves();
+    renderCurve();
+    renderQuant();
+  }
+
+  $('#curveKey').addEventListener('change', () => { renderCurve(); renderQuant(); });
+  $('#curveRatio').addEventListener('change', () => {
+    const cur = curCurve();
+    cur.ratio = $('#curveRatio').value;
+    cur.fit = null; cur.alt = null;
+    saveCurves();
+    renderCurve();
+    renderQuant();
+  });
+  $('#curveDeg').addEventListener('change', () => {
+    // 切换阶数后立即重算（若已有足够点）
+    const key = $('#curveKey').value;
+    const pts = CURVES[key].pts.filter(p => isNum(p.c) && isNum(p.v));
+    if (pts.length >= 3){
+      fitCurrent();
+      renderCurve();
+      renderQuant();
+    }
+  });
+  $('#curveAdd').addEventListener('click', () => {
+    curCurve().pts.push({ c: '', v: '' });
+    saveCurves(); renderCurve();
+  });
+  $('#curveFill').addEventListener('click', fillFromReading);
+  $('#curveFit').addEventListener('click', () => {
+    const f = fitCurrent();
+    renderCurve();
+    renderQuant();
+    if (!f) $('#curveInfo').textContent = '点数不够（至少 3 个有效点），或浓度数值重复。';
+  });
+
+  // ========== 导出 CSV ==========
+  $('#csv').addEventListener('click', () => {
+    const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+    const lines = [];
+
+    lines.push('# 窗口读数');
+    lines.push(['图片','窗口','R','G','B','B/R','R/G','(R-B)/R','备注'].join(','));
+
+    state.items.forEach((it, ii) => {
+      if (!it.corners || it.corners.length !== 4) return;
+      const prevCur = state.cur;
+      select(ii);
+      const c = state.corrected;
+      if (c){
+        [['nh4','氨氮'], ['no2','亚硝酸盐'], ['ph','pH'], ['blank','基体空白']].forEach(([k, nm]) => {
+          const v = c[k];
+          if (!v) return;
+          const note = (k === 'blank') ? '空白，未扣' : (c.blank ? '已扣空白' : '无空白窗，未扣');
+          lines.push([q(it.name), q(nm),
+            v.r.toFixed(1), v.g.toFixed(1), v.b.toFixed(1),
+            v.br.toFixed(4), v.rg.toFixed(4), v.rb.toFixed(4), q(note)].join(','));
+        });
+      }
+      select(prevCur);
+    });
+
+    lines.push('');
+    lines.push('# 标准曲线');
+    lines.push(['指标','比值','浓度','读数'].join(','));
+    ['nh4','no2','ph'].forEach(k => {
+      const nm = k === 'nh4' ? '氨氮' : k === 'no2' ? '亚硝酸盐' : 'pH';
+      const cur = CURVES[k];
+      cur.pts.forEach(p => {
+        if (!isNum(p.c) && !isNum(p.v)) return;
+        lines.push([q(nm), q(cur.ratio),
+          isNum(p.c) ? p.c : '', isNum(p.v) ? p.v : ''].join(','));
+      });
+      if (cur.fit){
+        const m = cur.fit.coef;
+        lines.push([q(nm + ' 拟合'), q(cur.fit.deg === 1 ? '线性' : '二次'), '', q(
+          (cur.fit.deg === 1
+            ? 'y=' + m[1].toFixed(6) + 'x' + (m[0] >= 0 ? '+' : '') + m[0].toFixed(6)
+            : 'y=' + m[2].toFixed(6) + 'x2' + (m[1] >= 0 ? '+' : '') + m[1].toFixed(6) + 'x' + (m[0] >= 0 ? '+' : '') + m[0].toFixed(6))
+          + '  R2=' + cur.fit.r2.toFixed(4))].join(','));
+      }
+    });
+
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '水质快检_读数与曲线.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+
+  // ========== 交互 ==========
+  let drag = null;
+  function pt(e){
+    const b = overlay.getBoundingClientRect();
+    return {
+      x: clamp((e.clientX - b.left) * overlay.width / b.width, 0, overlay.width),
+      y: clamp((e.clientY - b.top) * overlay.height / b.height, 0, overlay.height)
+    };
+  }
+
+  overlay.addEventListener('pointerdown', e => {
+    const it = state.items[state.cur];
+    if (!it) return;
+    const p = pt(e);
+
+    if (state.mode === 'cal'){
+      if (state.corners.length < 4){
+        state.corners.push(p);
+      } else {
+        // 已满 4 点：就近拖拽
+        let idx = -1, best = 1e9;
+        state.corners.forEach((c, i) => {
+          const d = dist(c, p);
+          if (d < best){ best = d; idx = i; }
+        });
+        if (best > Math.max(30, overlay.width/18)) return;
+        drag = { idx };
+        overlay.setPointerCapture(e.pointerId);
+      }
+      persist();
+      render(); compute();
+      e.preventDefault();
+      return;
+    }
+
+    // 框选模式
+    let hit = -1;
+    for (let i = state.boxes.length - 1; i >= 0; i--){
+      const bx = state.boxes[i];
+      const s = bx.size * Math.min(overlay.width, overlay.height);
+      if (Math.abs(p.x - bx.x*overlay.width) <= s/2 && Math.abs(p.y - bx.y*overlay.height) <= s/2){ hit = i; break; }
+    }
+    if (hit < 0){ state.sel = -1; render(); renderResults(); return; }
+    state.sel = hit;
+    overlay.setPointerCapture(e.pointerId);
+    drag = { box: hit };
+    render();
+    e.preventDefault();
+  });
+
+  overlay.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const p = pt(e);
+    if (drag.idx != null){
+      state.corners[drag.idx] = p;
+    } else if (drag.box != null){
+      const bx = state.boxes[drag.box];
+      bx.x = clamp(p.x / overlay.width, 0, 1);
+      bx.y = clamp(p.y / overlay.height, 0, 1);
+    }
+    persist();
+    render();
+    if (drag.box != null){ state._raf = null; requestAnimationFrame(() => { renderResults(); computeRoi(); }); }
+    else compute();
+  });
+
+  function endDrag(){ drag = null; }
+  overlay.addEventListener('pointerup', endDrag);
+  overlay.addEventListener('pointercancel', endDrag);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape'){
+      if (state.mode === 'cal' && state.corners.length){
+        state.corners.pop(); persist(); render(); compute();
+      }
+    }
+    if (e.key === 'Backspace' && state.mode === 'roi' && state.sel >= 0 && document.activeElement.tagName !== 'INPUT'){
+      e.preventDefault();
+      state.boxes.splice(state.sel, 1);
+      state.sel = -1; persist(); render(); computeRoi();
+    }
+  });
+
+  // ========== 框选结果 ==========
+  function computeRoi(){
+    const it = state.items[state.cur];
+    if (!it || !state.boxes.length) {
+      $('#br').innerHTML = '—<small>B/R</small>';
+      $('#cr').textContent = '—'; $('#cg').textContent = '—'; $('#cb').textContent = '—';
+      return;
+    }
+    const W = it.canvas.width, H = it.canvas.height;
+    const ctx = it.canvas.getContext('2d', { willReadFrequently: true });
+    state.rows = state.boxes.map(bx => {
+      const s = bx.size * Math.min(W, H);
+      let x = Math.round(bx.x*W - s/2), y = Math.round(bx.y*H - s/2);
+      let w = Math.round(s);
+      x = clamp(x, 0, W-1); y = clamp(y, 0, H-1);
+      w = clamp(w, 2, W-x);
+      const d = ctx.getImageData(x, y, w, w).data;
+      let r=0,g=0,b=0,n=d.length/4;
+      for (let i=0;i<d.length;i+=4){ r+=d[i]; g+=d[i+1]; b+=d[i+2]; }
+      r/=n; g/=n; b/=n;
+      return { r, g, b, br: b/Math.max(1,r) };
+    });
+    const sel = state.rows[state.sel] || state.rows[0];
+    if (sel){
+      $('#br').innerHTML = sel.br.toFixed(3) + '<small>B/R</small>';
+      $('#cr').textContent = sel.r.toFixed(0);
+      $('#cg').textContent = sel.g.toFixed(0);
+      $('#cb').textContent = sel.b.toFixed(0);
+    }
+  }
+
+  $('#size').addEventListener('input', () => {
+    const v = +$('#size').value;
+    $('#sizeVal').textContent = v + '%';
+    state.boxes.forEach(b => b.size = v/100);
+    persist(); render(); computeRoi();
+  });
+
+  $('#addBox').addEventListener('click', () => {
+    state.boxes.push({ x: 0.5, y: 0.5, size: +$('#size').value/100 });
+    state.sel = state.boxes.length - 1;
+    persist(); render(); computeRoi();
+  });
+
+  $('#delBox').addEventListener('click', () => {
+    if (state.sel < 0) return;
+    state.boxes.splice(state.sel, 1);
+    state.sel = -1; persist(); render(); computeRoi();
+  });
+
+  // ========== 模式 ==========
+  function setMode(m){
+    state.mode = m;
+    $('#modeCal').classList.toggle('on', m === 'cal');
+    $('#modeRoi').classList.toggle('on', m === 'roi');
+    $('#modeCal').classList.toggle('ghost', m !== 'cal');
+    $('#modeRoi').classList.toggle('ghost', m !== 'roi');
+    render(); 
+    if (m === 'roi') computeRoi(); else compute();
+  }
+  $('#modeCal').addEventListener('click', () => setMode('cal'));
+  $('#modeRoi').addEventListener('click', () => setMode('roi'));
+
+  // ========== 基准 ==========
+  $('#setRef').addEventListener('click', () => {
+    if (!state.cal || state.cal.scale.length !== LAYOUT.scale.n) return;
+    state.ref = state.cal.scale.map(s => s.wb.slice());
+    try { localStorage.setItem('hc_ref_v1', JSON.stringify(state.ref)); } catch(e){}
+    compute();
+  });
+  $('#clearRef').addEventListener('click', () => {
+    state.ref = null;
+    try { localStorage.removeItem('hc_ref_v1'); } catch(e){}
+    compute();
+  });
+  try {
+    const s = localStorage.getItem('hc_ref_v1');
+    if (s){ const r = JSON.parse(s); if (Array.isArray(r) && r.length === LAYOUT.scale.n) state.ref = r; }
+  } catch(e){}
+
+  // ========== 文件 ==========
+  function readFile(file){
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = fr.result; };
+      fr.onerror = rej;
+      fr.readAsDataURL(file);
+    });
+  }
+  async function addFiles(list){
+    for (const f of Array.from(list).filter(x => /^image\//.test(x.type))){
+      try { addCanvas(f.name.replace(/\.[^.]+$/, ''), toWork(await readFile(f))); }
+      catch(e){ console.warn('读取失败', f.name, e); }
+    }
+  }
+  $('#pick').addEventListener('click', () => $('#file').click());
+  $('#file').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+  ['dragenter','dragover'].forEach(ev => stage.addEventListener(ev, e => { e.preventDefault(); stage.style.borderColor = '#38bdf8'; }));
+  ['dragleave','drop'].forEach(ev => stage.addEventListener(ev, e => { e.preventDefault(); stage.style.borderColor = ''; }));
+  stage.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+
+  $('#clear').addEventListener('click', () => {
+    state.items = []; state.corners = []; state.boxes = []; state.cal = null; state.rows = [];
+    thumbs.innerHTML = '';
+    wrap.classList.remove('on'); empty.style.display = '';
+    renderResults(); computeRoi();
+  });
+
+  // ========== 示例：合成一张卡，并做自检 ==========
+  function makeCard(variant){
+    // variant: 'normal' | 'dim' | 'warm'
+    const W = 1600, H = 1010;   // 85.6:54 ≈ 1.585
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d', { willReadFrequently: true });
+
+    const dark = variant === 'dim';
+    const warm = variant === 'warm';
+
+    // 背景（白纸略灰，便于看出边缘）
+    g.fillStyle = '#eceff3'; g.fillRect(0, 0, W, H);
+
+    // 卡片白底
+    g.fillStyle = '#fbfbfa';
+    g.fillRect(0, 0, W, H);
+
+    // 四角定位块
+    const cornerAt = (u,v) => [u*W, v*H];
+    LAYOUT.corners.forEach(cp => {
+      const [x,y] = cornerAt(cp.u, cp.v);
+      const s = W * 0.055;
+      g.fillStyle = '#1c1c1c';
+      g.fillRect(x - s/2, y - s/2, s, s);
+    });
+
+    // 四个窗口
+    const liq = {
+      nh4: [232, 214, 150],   // 黄棕
+      no2: [232, 168, 200],   // 紫红
+      ph:  [200, 224, 170],   // 黄绿
+      blank: [246, 248, 250]  // 近无色（水样本身）
+    };
+    LAYOUT.windows.forEach(w => {
+      const cx = w.u*W, cy = w.v*H;
+      const rOut = W*0.062, rIn = W*0.045;
+      g.beginPath(); g.arc(cx, cy, rOut, 0, Math.PI*2);
+      g.fillStyle = '#f0e6c0'; g.fill();
+      g.beginPath(); g.arc(cx, cy, rIn, 0, Math.PI*2);
+      const col = liq[w.key];
+      g.fillStyle = 'rgb(' + col.join(',') + ')'; g.fill();
+      g.strokeStyle = 'rgba(90,110,130,.45)'; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(cx, cy, rIn, 0, Math.PI*2); g.stroke();
+    });
+
+    // 6 级色标（横向）
+    const n = LAYOUT.scale.n;
+    const du = (LAYOUT.scale.u1 - LAYOUT.scale.u0) / n;
+    for (let i = 0; i < n; i++){
+      const t = i / (n - 1);
+      const col = [
+        Math.round(240 - 70*t),
+        Math.round(226 - 96*t),
+        Math.round(170 - 96*t)
+      ];
+      const x0 = (LAYOUT.scale.u0 + du*i)*W, x1 = x0 + du*W;
+      const y0 = LAYOUT.scale.v0*H, y1 = LAYOUT.scale.v1*H;
+      g.fillStyle = 'rgb(' + col.join(',') + ')';
+      g.fillRect(x0, y0, x1-x0, y1-y0);
+      g.strokeStyle = 'rgba(120,130,145,.35)'; g.lineWidth = 1;
+      g.strokeRect(x0, y0, x1-x0, y1-y0);
+    }
+
+    // 白 / 黑参考
+    g.fillStyle = '#ffffff';
+    g.fillRect(LAYOUT.white.u0*W, LAYOUT.white.v0*H,
+               (LAYOUT.white.u1-LAYOUT.white.u0)*W, (LAYOUT.white.v1-LAYOUT.white.v0)*H);
+    g.strokeStyle = 'rgba(150,160,175,.6)'; g.lineWidth = 1;
+    g.strokeRect(LAYOUT.white.u0*W, LAYOUT.white.v0*H,
+                 (LAYOUT.white.u1-LAYOUT.white.u0)*W, (LAYOUT.white.v1-LAYOUT.white.v0)*H);
+
+    g.fillStyle = '#141414';
+    g.fillRect(LAYOUT.black.u0*W, LAYOUT.black.v0*H,
+               (LAYOUT.black.u1-LAYOUT.black.u0)*W, (LAYOUT.black.v1-LAYOUT.black.v0)*H);
+
+    // 模拟光照
+    const img = g.getImageData(0, 0, W, H);
+    const d = img.data;
+    const gain = dark ? [0.62, 0.62, 0.62] : (warm ? [1.14, 1.00, 0.82] : [1,1,1]);
+    // 轻微不均匀：左侧略亮
+    for (let y = 0; y < H; y++){
+      const yy = 1 - 0.06 * (y / H);
+      for (let x = 0; x < W; x++){
+        const i = (y*W + x) * 4;
+        const xx = 1 + 0.07 * (1 - x / W);
+        d[i]   = clamp(d[i]   * gain[0] * xx * yy, 0, 255);
+        d[i+1] = clamp(d[i+1] * gain[1] * xx * yy, 0, 255);
+        d[i+2] = clamp(d[i+2] * gain[2] * xx * yy, 0, 255);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
+  $('#demo').addEventListener('click', () => {
+    state.items = []; thumbs.innerHTML = '';
+    ['normal','dim','warm'].forEach(k => {
+      const name = k === 'normal' ? '示例·正常光' : k === 'dim' ? '示例·暗光' : '示例·暖光';
+      addCanvas(name, makeCard(k));
+    });
+    // 自动点四个角（用来演示；真实使用请手点）
+    state.items.forEach(it => {
+      it.corners = LAYOUT.corners.map(cp => ({ x: cp.u*it.canvas.width, y: cp.v*it.canvas.height }));
+    });
+    select(0);
+  });
+
+  if (new URLSearchParams(location.search).has('demo')) $('#demo').click();
+
+  // ===== 曲线模块自检：喂一组已知曲线，看反解是否回到原值 =====
+  function curveTest(){
+    const out = [];
+    const push = s => out.push(s);
+    // 造一组线性数据：y = 0.30 + 0.55x
+    const truth = { a: 0.30, b: 0.55 };
+    const xs = [0, 0.2, 0.5, 1.0, 1.5, 2.0];
+    CURVES.nh4 = { ratio: 'br', pts: xs.map(x => ({ c: x, v: +(truth.a + truth.b * x).toFixed(4) })) };
+    $('#curveKey').value = 'nh4';
+    $('#curveRatio').value = 'br';
+    let f = fitCurrent();
+    push('线性：R²=' + f.r2.toFixed(6) + ' deg=' + f.deg +
+         ' 斜率=' + f.coef[1].toFixed(4) + ' 截距=' + f.coef[0].toFixed(4));
+    push('  真值 斜率 0.55 截距 0.30');
+    const specs = [1.0, 0.5, 1.75];
+    specs.forEach(c => {
+      const y = truth.a + truth.b * c;
+      const back = invert(f, y, 0, 2);
+      push('  浓度 ' + c + ' → 比值 ' + y.toFixed(4) + ' → 反解 ' + (back == null ? 'null' : back.toFixed(4)));
+    });
+
+    // 造一组二次数据：y = 0.60 + 0.10x + 0.05x²
+    const t2 = { a: 0.60, b: 0.10, c: 0.05 };
+    CURVES.no2 = { ratio: 'br', pts: [0, 0.05, 0.1, 0.2, 0.3, 0.5].map(x => ({
+      c: x, v: +(t2.a + t2.b * x + t2.c * x * x).toFixed(5)
+    })) };
+    $('#curveKey').value = 'no2';
+    $('#curveDeg').value = 'auto';
+    f = fitCurrent();
+    push('');
+    push('二次·自动：R²=' + f.r2.toFixed(6) + ' deg=' + f.deg +
+         '（线性 ' + (CURVES.no2.alt.f1 ? CURVES.no2.alt.f1.r2.toFixed(6) : '-') +
+         ' / 二次 ' + (CURVES.no2.alt.f2 ? CURVES.no2.alt.f2.r2.toFixed(6) : '-') + '）');
+    [0.1, 0.25, 0.45].forEach(c => {
+      const y = t2.a + t2.b * c + t2.c * c * c;
+      const back = invert(f, y, 0, 0.5);
+      push('  浓度 ' + c + ' → 比值 ' + y.toFixed(5) + ' → 反解 ' + (back == null ? 'null' : back.toFixed(5)));
+    });
+
+    // 强制二次
+    $('#curveDeg').value = '2';
+    f = fitCurrent();
+    push('二次·强制：deg=' + f.deg + ' R²=' + f.r2.toFixed(6));
+    [0.1, 0.25, 0.45].forEach(c => {
+      const y = t2.a + t2.b * c + t2.c * c * c;
+      const back = invert(f, y, 0, 0.5);
+      push('  浓度 ' + c + ' → 反解 ' + (back == null ? 'null' : back.toFixed(5)));
+    });
+    $('#curveDeg').value = 'auto';
+
+    // 越界判定
+    $('#curveKey').value = 'nh4';
+    const cur = CURVES.nh4;
+    const vOver = 5.0;
+    const bOver = invert(cur.fit, vOver, cur.xmin, cur.xmax);
+    push('');
+    push('越界：比值 ' + vOver + ' → ' + (bOver == null ? 'null（判定为超出范围，正确）' : '反解 ' + bOver.toFixed(3) + '（错误，应被拒）'));
+
+    // 空值防护
+    CURVES.ph = { ratio: 'rg', pts: [{ c: '', v: '' }, { c: '', v: '' }] };
+    const n = CURVES.ph.pts.filter(p => isNum(p.c) && isNum(p.v)).length;
+    push('空行防护：两行空输入被算作有效点 ' + n + ' 个（应为 0）');
+
+    const box = document.createElement('pre');
+    box.id = 'curvetest';
+    box.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;background:#000;color:#0f0;font:12px monospace;padding:10px;margin:0;white-space:pre';
+    box.textContent = out.join('\n');
+    document.body.appendChild(box);
+    return out;
+  }
+
+  if (new URLSearchParams(location.search).has('curvetest')) curveTest();
+
+  // ===== 端到端自检：曲线 → 定量结果 =====
+  function quantTest(){
+    $('#demo').click();
+    const out = [];
+    // 氨氮：B/R 随浓度下降，v = 1.20 − 0.30c
+    const A = { a: 1.20, b: -0.30 };
+    CURVES.nh4 = { ratio: 'br', pts: [0, 0.2, 0.5, 1.0, 1.5, 2.0].map(c => ({
+      c: c, v: +(A.a + A.b * c).toFixed(4)
+    })) };
+    $('#curveKey').value = 'nh4';
+    $('#curveRatio').value = 'br';
+    $('#curveDeg').value = 'auto';
+    const f = fitCurrent();
+    renderCurve();
+    renderQuant();
+
+    out.push('拟合：R²=' + f.r2.toFixed(5) + ' deg=' + f.deg +
+             ' 斜率=' + f.coef[1].toFixed(3) + '（真值 -0.30）');
+
+    // 当前示例卡的氨氮 B/R
+    const v = ratioOf('nh4', 'br');
+    out.push('示例卡氨氮 B/R = ' + (v == null ? 'null' : v.toFixed(4)));
+    if (v != null){
+      const expect = (A.a - v) / (-A.b);
+      const got = invert(f, v, 0, 2);
+      out.push('  预期浓度 ' + expect.toFixed(4) + '　实际反解 ' +
+               (got == null ? 'null' : got.toFixed(4)));
+    }
+
+    // 读 DOM 里渲染出来的结果
+    const rows = [...document.querySelectorAll('#results .res')].map(r => {
+      const nm = r.querySelector('.nm').innerText.replace(/\n/g, ' ');
+      const val = r.querySelector('.v').innerText;
+      const tail = r.querySelector('.tag') ? r.querySelector('.tag').innerText : '';
+      return nm + ' → ' + val + ' ' + tail;
+    });
+    out.push('');
+    out.push('定量结果面板：');
+    rows.forEach(r => out.push('  ' + r));
+
+    const box = document.createElement('pre');
+    box.id = 'quanttest';
+    box.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;background:#000;color:#0f0;font:12px monospace;padding:10px;margin:0;white-space:pre';
+    box.textContent = out.join('\n');
+    document.body.appendChild(box);
+    return out;
+  }
+
+  if (new URLSearchParams(location.search).has('quanttest')) quantTest();
+
+  // ===== 自检：跨光照映射精度 =====
+  function selfTest(){
+    $('#demo').click();
+    const out = [];
+    const names = state.items.map(i => i.name);
+    select(0);
+    const refScale = state.cal.scale.map(s => s.wb.slice());
+    state.ref = refScale;
+    out.push('REF=' + names[0] + ' scale=' + refScale.length);
+
+    const trust = [];
+    state.items.forEach((it, idx) => {
+      select(idx);
+      const M = state.cal.matrix;
+      const clip = checkClipping(state.cal);
+      const over = clip.filter(c => c.kind === 'over').length;
+      if (!M){ out.push(names[idx] + ' NO_MATRIX'); return; }
+      const des = state.cal.scale.map((s, i) => deltaE(applyMatrix(s.wb, M), refScale[i]));
+      const mx = Math.max(...des), avg = des.reduce((a,b)=>a+b,0)/des.length;
+      out.push(names[idx] + '  色标 avgΔE=' + avg.toFixed(2) + ' maxΔE=' + mx.toFixed(2) +
+               '  饱和通道数=' + over);
+      trust.push({ idx, over, mx });
+    });
+
+    out.push('--- 三窗校正后 ---');
+    state.items.forEach((it, idx) => {
+      select(idx);
+      const M = state.cal.matrix;
+      out.push(names[idx] + ': ' + state.cal.windows.map(w =>
+        w.name + '=' + applyMatrix(w.wb, M).map(v => Math.round(v)).join('/')).join('  '));
+    });
+
+    out.push('--- 结论 ---');
+    const clean = trust.filter(t => t.over === 0);
+    out.push('无饱和的图：' + (clean.length ? clean.map(t => names[t.idx] + '(ΔE ' + t.mx.toFixed(1) + ')').join('、') : '无'));
+    const dirty = trust.filter(t => t.over > 0);
+    if (dirty.length) out.push('有饱和、结果不可信：' + dirty.map(t => names[t.idx] + '(' + t.over + ' 通道)').join('、'));
+
+    const box = document.createElement('pre');
+    box.id = 'selftest';
+    box.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;background:#000;color:#0f0;font:12px monospace;padding:10px;margin:0;white-space:pre';
+    box.textContent = out.join('\n');
+    document.body.appendChild(box);
+    return out;
+  }
+
+  if (new URLSearchParams(location.search).has('selftest')) selfTest();
+
+  // ===== 分步引导 =====
+  const GUIDE = [
+    {
+      title: '第 1 步 / 共 4 步 · 拍照',
+      body: '<b>把卡平放在白纸上</b>，手机竖直向下，距离 15–20 cm。<br><br>' +
+            '⚠️ 点屏幕对准卡 → 出现亮度滑块 → <b>往下拉一格</b>（防过曝）→ 拍照。'
+    },
+    {
+      title: '第 2 步 / 共 4 步 · 选照片',
+      body: '点左上角蓝色的<b>「选择照片」</b>，选刚拍的那张。<br><br>' +
+            '选完照片会出现在下方缩略图里。'
+    },
+    {
+      title: '第 3 步 / 共 4 步 · 点四个角',
+      body: '按顺序点卡片四角的<b>黑色方块</b>：<br>' +
+            '<b>左上 → 右上 → 右下 → 左下</b><br><br>' +
+            '点错一个：按 <b>Esc</b> 撤销；点完四个后可直接拖动调整。'
+    },
+    {
+      title: '第 4 步 / 共 4 步 · 读结果',
+      body: '看右侧<b>「四个窗口」</b>那一栏，就是结果。<br><br>' +
+            '· 氨氮 / 亚硝酸盐 → 看 <b>B/R</b><br>' +
+            '· pH → 看 <b>R/G</b><br>' +
+            '· 基体空白 → 判断水样本身有没有颜色<br><br>' +
+            '想要直接出浓度：在<b>「标准曲线」</b>里填浓度和比值、点拟合，<br>' +
+            '之后每次拍照，<b>「定量结果」</b>就会给出 mg/L。<br><br>' +
+            '<b style="color:#fca5a5">出现「通道饱和」红字就重拍</b>，那张照片不能用了。'
+    }
+  ];
+  let guideIdx = 0;
+  let guideOn = true;
+
+  function renderGuide(){
+    if (!guideOn){ $('#guideCard').style.display = 'none'; return; }
+    const g = GUIDE[guideIdx];
+    $('#guideCard').style.display = '';
+    $('#guideTitle').textContent = g.title;
+    $('#guideBody').innerHTML = g.body;
+    $('#guideNext').textContent = guideIdx >= GUIDE.length - 1 ? '知道了，关闭' : '下一步';
+    $('#pick').style.boxShadow = (guideIdx === 1) ? '0 0 0 3px rgba(56,189,248,.55)' : '';
+  }
+
+  $('#guideNext').addEventListener('click', () => {
+    if (guideIdx >= GUIDE.length - 1){ guideOn = false; }
+    else guideIdx++;
+    try { localStorage.setItem('h5_guide_done', guideOn ? '0' : '1'); } catch(e){}
+    renderGuide();
+  });
+  $('#guideSkip').addEventListener('click', () => {
+    guideOn = false;
+    try { localStorage.setItem('h5_guide_done', '1'); } catch(e){}
+    renderGuide();
+  });
+
+  // 选了图自动跳到第 3 步
+  const _addCanvasRef = addCanvas;
+  addCanvas = function(name, canvas){
+    _addCanvasRef(name, canvas);
+    if (guideOn && guideIdx === 1){ guideIdx = 2; renderGuide(); }
+  };
+
+  try { if (localStorage.getItem('h5_guide_done') === '1') guideOn = false; } catch(e){}
+  renderGuide();
+  renderCurve();
+  renderQuant();
+
+  setMode('cal');
+})();
+
+// ===== PWA：注册 Service Worker，支持离线与添加到主屏幕 =====
+// file:// 下浏览器不允许注册 SW，仅在 http(s) 下尝试；失败不影响主功能
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){ /* 忽略 */ });
+  });
+}
+
+</script>
+</body>
+</html>

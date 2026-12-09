@@ -1,0 +1,31 @@
+# æ„å»ºäº§ç‰©
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/www/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# ç³»ç»Ÿ
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ç¼–è¾‘å™¨
+.vscode/
+.idea/
+*.iml
+*.swp
+
+# Python ç¼“å­˜
+__pycache__/
+*.pyc
+
+# ¾É°æÊÖ²á£¨±»Õ¼ÓÃ£¬Î´Èë¿â£©
+H5Ê¹ÓÃÊÖ²á.docx
+
+# ¾É°æÊÖ²á£¨±» WPS Õ¼ÓÃ£¬Î´Èë¿â£©
+H5Ê¹ÓÃÊÖ²á.docx
