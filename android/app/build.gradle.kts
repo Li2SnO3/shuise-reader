@@ -1,6 +1,24 @@
+import java.io.File
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+// 签名：从环境变量读取（GitHub Actions 里由 Secrets 注入）
+// KEYSTORE_BASE64  = jks 文件的 base64
+// KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+fun envOr(name: String): String? = System.getenv(name)
+
+fun decodeKeystore(): File? {
+    val b64 = envOr("KEYSTORE_BASE64") ?: return null
+    val bytes = java.util.Base64.getDecoder().decode(b64.trim())
+    val f = File(project.buildDir, "shuise-release.jks")
+    f.parentFile?.mkdirs()
+    f.writeBytes(bytes)
+    return f
 }
 
 android {
@@ -11,14 +29,32 @@ android {
         applicationId = "io.github.li2sno3.shuise"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = (envOr("VERSION_CODE") ?: "1").toInt()
+        versionName = envOr("VERSION_NAME") ?: "1.0.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            val ks = decodeKeystore()
+            if (ks != null) {
+                storeFile = ks
+                storePassword = envOr("KEYSTORE_PASSWORD") ?: ""
+                keyAlias = envOr("KEY_ALIAS") ?: "shuise"
+                keyPassword = envOr("KEY_PASSWORD") ?: (envOr("KEYSTORE_PASSWORD") ?: "")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // 未签名即可安装（自用/答辩演示）；如需上架再配 keystore
+            // 有签名配置时用 release 签名；否则回退 debug 签名（本地无密钥也能构建）
+            val sc = signingConfigs.findByName("release")
+            if (sc != null && sc.storeFile != null) {
+                signingConfig = sc
+            } else {
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -31,7 +67,6 @@ android {
         jvmTarget = "1.8"
     }
 
-    // 把 H5 整个目录塞进 assets/www
     sourceSets["main"].assets.srcDirs("src/main/assets")
 }
 

@@ -1,0 +1,88 @@
+name: Build APK
+
+# 推送到 main 或手动触发时，在 GitHub 服务器上编译、签名并发布 APK。
+# 本机不需要安装 JDK / Android SDK / Gradle。
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'manifest.webmanifest'
+      - 'icon-*.png'
+      - 'android/**'
+      - '.github/workflows/**'
+  # 手动触发（Actions 页面点 Run workflow）：构建 + 创建 Release
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Sync H5 into Android assets
+        run: python android/sync_assets.py
+
+      - name: Generate launcher icons
+        run: python -m pip install --quiet pillow && python android/make_res_icons.py
+
+      - name: Build release APK (signed)
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/*.apk dist/shuise-reader-${{ github.run_number }}.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shuise-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Create/Update GitHub Release
+        if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: 水色读数 v${{ github.run_number }}
+          body: |
+            自动构建的正式签名版 APK。
+
+            - 版本号（versionCode）：${{ github.run_number }}
+            - 签名密钥：固定（可覆盖安装升级）
+            - 形态：Android WebView 混合应用，离线可用，照片不出手机
+
+            安装后如提示“未知来源”，请在系统设置中允许安装。
+          files: dist/*.apk
+          draft: false
+          prerelease: false
