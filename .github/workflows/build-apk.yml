@@ -44,8 +44,8 @@ jobs:
       - name: Sync H5 into Android assets
         run: python android/sync_assets.py
 
-      - name: Generate launcher icons
-        run: python -m pip install --quiet pillow && python android/make_res_icons.py
+      # 图标（mipmap 各密度、自适应图标前景层）是设计好直接入库的资产，
+      # 不再由脚本从单张 PNG 现场生成，否则会覆盖掉设计稿。
 
       - name: Build release APK (signed)
         working-directory: android
