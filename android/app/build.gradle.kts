@@ -1,6 +1,5 @@
 import java.io.File
-import java.io.FileInputStream
-import java.util.Properties
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -10,12 +9,15 @@ plugins {
 // 签名：从环境变量读取（GitHub Actions 里由 Secrets 注入）
 // KEYSTORE_BASE64  = jks 文件的 base64
 // KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+// 注意：脚本里不能写 java.util.Base64 —— Kotlin DSL 中 `java` 会被解析成 Project 的
+// JavaPluginExtension 扩展，把 java 包名遮住，报 "Unresolved reference: util"。必须在顶部 import。
 fun envOr(name: String): String? = System.getenv(name)
 
 fun decodeKeystore(): File? {
     val b64 = envOr("KEYSTORE_BASE64") ?: return null
-    val bytes = java.util.Base64.getDecoder().decode(b64.trim())
-    val f = File(project.buildDir, "shuise-release.jks")
+    val bytes = Base64.getDecoder().decode(b64.trim())
+    val dir = project.layout.buildDirectory.get().asFile
+    val f = File(dir, "shuise-release.jks")
     f.parentFile?.mkdirs()
     f.writeBytes(bytes)
     return f
