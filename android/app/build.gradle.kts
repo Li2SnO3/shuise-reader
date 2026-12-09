@@ -73,6 +73,8 @@ android {
 }
 
 dependencies {
+    // MainActivity 继承的是裸 android.app.Activity，只用到 ActivityCompat / ContextCompat，
+    // 这两个在 androidx.core 里。不引 appcompat，可以少掉 emoji2 / profileinstaller
+    // 那一串 provider 和 receiver，APK 体积也小一半。
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
 }
