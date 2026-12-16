@@ -85,6 +85,14 @@ Actions → Build APK → 下载 shuise-apk 工件
 
 本机不需要装 JDK / Android SDK。APK 内 WebView 从 `assets/www/index.html` 离线加载，首次「扫码导入」会请求系统相机权限；H5 侧不使用麦克风。
 
+### 四、Windows 桌面版（pywebview）
+
+Release 页面提供单文件桌面版：
+
+- [shuise-reader-desktop-7.exe](https://github.com/Li2SnO3/shuise-reader/releases/download/v7/shuise-reader-desktop-7.exe)
+- 依赖 Windows 10/11 和 Microsoft Edge WebView2 Runtime；源码在 `desktop/`，重建用 `desktop/build.ps1`
+- 卡照片仍用「选择照片」导入；电脑摄像头只用于扫批次二维码（扫码失败仍可导入 JSON）
+
 ## 操作流程（四步）
 
 1. **拍照**：卡平放白纸上，手机竖直向下 15–20 cm，点屏对焦后把亮度滑块**往下拉一格**（防过曝）
